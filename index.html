@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>刷題GitHub</title>
+    <title>互動網頁導覽容器</title>
     <style>
         html, body {
             margin: 0;
@@ -13,38 +13,57 @@
             overflow: hidden;
             background-color: #ffffff;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
         }
 
         /* 上方導覽列 */
         .navbar {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 10px 16px;
+            gap: 10px;
+            padding: 8px 14px;
             background-color: #f8f9fa;
             border-bottom: 1px solid #dee2e6;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
             flex-wrap: wrap;
-            min-height: 52px;
+            flex-shrink: 0;
             box-sizing: border-box;
+            z-index: 10;
         }
 
-        .navbar a.home-btn {
+        .navbar a.home-btn,
+        .navbar button.ext-btn {
             display: inline-flex;
             align-items: center;
-            padding: 6px 14px;
-            background-color: #0d6efd;
-            color: white;
-            text-decoration: none;
+            padding: 6px 12px;
+            border: none;
             border-radius: 6px;
             font-size: 14px;
             font-weight: 500;
             white-space: nowrap;
+            cursor: pointer;
+            text-decoration: none;
             transition: background-color 0.2s;
+        }
+
+        .navbar a.home-btn {
+            background-color: #0d6efd;
+            color: #ffffff;
         }
 
         .navbar a.home-btn:hover {
             background-color: #0b5ed7;
+        }
+
+        .navbar button.ext-btn {
+            background-color: #e9ecef;
+            color: #212529;
+            margin-left: auto;
+        }
+
+        .navbar button.ext-btn:hover {
+            background-color: #dde2e6;
         }
 
         .nav-select {
@@ -52,8 +71,8 @@
             font-size: 14px;
             border: 1px solid #ced4da;
             border-radius: 6px;
-            background-color: white;
-            min-width: 140px;
+            background-color: #ffffff;
+            min-width: 130px;
             cursor: pointer;
             outline: none;
         }
@@ -63,10 +82,20 @@
             box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
         }
 
-        /* iframe 填滿剩餘空間 */
-        iframe {
+        /* 互動網頁容器：自動填滿剩餘高度並支援捲動 */
+        .frame-container {
+            flex: 1;
+            min-height: 0;
             width: 100%;
-            height: calc(100% - 52px);
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            position: relative;
+        }
+
+        iframe#mainFrame {
+            width: 100%;
+            height: 100%;
+            min-height: 100%;
             border: none;
             display: block;
         }
@@ -76,79 +105,109 @@
 
     <!-- 上方導覽列 -->
     <div class="navbar" id="navbar">
-        <!-- Home 按鈕 -->
-        <a href="#" class="home-btn" onclick="loadPage('https://script.google.com/macros/s/AKfycbxkmeQaeZ9Ap38bky_qpRQAMIS0L7n4LlRJNwGlyy5d4OBSIVFxwI5Nui8zuVzrbqlGPg/exec'); return false;">Home</a>
+        <a href="#" class="home-btn" id="homeBtn">Home</a>
+        <button type="button" class="ext-btn" id="openNewTabBtn" title="若目標網頁拒絕在框架內顯示，可改用新分頁開啟">新分頁開啟</button>
     </div>
 
-    <!-- 主要內容區（iframe） -->
-    <iframe id="mainFrame" src="https://script.google.com/macros/s/AKfycbxkmeQaeZ9Ap38bky_qpRQAMIS0L7n4LlRJNwGlyy5d4OBSIVFxwI5Nui8zuVzrbqlGPg/exec"></iframe>
+    <!-- 主要互動網頁區 -->
+    <div class="frame-container" id="frameContainer">
+        <iframe
+            id="mainFrame"
+            src="https://script.google.com/macros/s/AKfycbxkmeQaeZ9Ap38bky_qpRQAMIS0L7n4LlRJNwGlyy5d4OBSIVFxwI5Nui8zuVzrbqlGPg/exec"
+            allow="clipboard-read; clipboard-write; fullscreen; autoplay"
+            referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+    </div>
 
     <script>
         /* ========================================================
-         * 試算表設定與所有選項清單設定區（程式啟動時自動同步並覆蓋）
-         * 試算表網址：https://docs.google.com/spreadsheets/d/155PCLNFZ3PKNu-41yH7_wX87o5XQPhQvxbIqVd2GKBY/edit?gid=1727003797#gid=1727003797
-         * 工作表名稱：list（單數欄 A, C, E, G... 為選項名稱；雙數欄 B, D, F, H... 為對應網址）
+         * 試算表設定與選項清單同步區
+         * 工作表名稱：list（單數欄 A, C, E... 為選項名稱；雙數欄 B, D, F... 為網址）
          * ======================================================== */
         const SHEET_ID = '155PCLNFZ3PKNu-41yH7_wX87o5XQPhQvxbIqVd2GKBY';
         const SHEET_NAME = 'list';
+        const HOME_URL = 'https://script.google.com/macros/s/AKfycbxkmeQaeZ9Ap38bky_qpRQAMIS0L7n4LlRJNwGlyy5d4OBSIVFxwI5Nui8zuVzrbqlGPg/exec';
 
-        // 預設／本地同步選項清單（自動由 Google 試算表 list 工作表更新）
         let MENU_LIST = [
-            {
-                title: "Q1",
-                items: [
-                    // 範例：{ name: "題庫01", url: "https://..." }
-                ]
-            },
-            {
-                title: "出題",
-                items: [
-                    // 範例：{ name: "抽題_表單", url: "https://..." }
-                ]
-            },
-            {
-                title: "其他",
-                items: [
-                    // 範例：{ name: "跨試算表複製", url: "https://..." }
-                ]
-            },
-            {
-                title: "share",
-                items: [
-                    // 範例：{ name: "share01", url: "https://..." }
-                ]
-            }
+            { title: "Q1", items: [] },
+            { title: "出題", items: [] },
+            { title: "其他", items: [] },
+            { title: "share", items: [] }
         ];
 
+        const mainFrame = document.getElementById('mainFrame');
+        const homeBtn = document.getElementById('homeBtn');
+        const openNewTabBtn = document.getElementById('openNewTabBtn');
+
+        let currentUrl = HOME_URL;
+
         function loadPage(url) {
-            document.getElementById('mainFrame').src = url;
+            if (!url) return;
+            currentUrl = url;
+            // 切換新頁面時重設高度，避免沿用前一個子頁面的自適應高度
+            mainFrame.style.height = '100%';
+            mainFrame.src = url;
         }
 
-        // 依據 MENU_LIST 渲染導覽列上的所有下拉式選單
+        // 主動傳送指令給嵌入的子視窗（範例：切換模式或帶入參數）
+        function sendMessageToFrame(messagePayload) {
+            if (mainFrame && mainFrame.contentWindow) {
+                mainFrame.contentWindow.postMessage(messagePayload, '*');
+            }
+        }
+
+        homeBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            loadPage(HOME_URL);
+        });
+
+        openNewTabBtn.addEventListener('click', function () {
+            if (currentUrl) {
+                window.open(currentUrl, '_blank', 'noopener,noreferrer');
+            }
+        });
+
+        // 監聽嵌入互動網頁傳來的訊息（支援自動高度調整與事件回傳）
+        window.addEventListener('message', function (e) {
+            const data = e.data;
+            if (!data || typeof data !== 'object') return;
+
+            // 支援自適應高度訊息（例如 { type: 'RESIZE', height: 900 } 或 { source: 'OMNI_DIVINATION_APP', event: 'RESIZE', height: 900 }）
+            const isResizeEvent =
+                data.type === 'RESIZE' ||
+                (data.source === 'OMNI_DIVINATION_APP' && data.event === 'RESIZE');
+
+            if (isResizeEvent && typeof data.height === 'number' && data.height > 100) {
+                mainFrame.style.height = data.height + 'px';
+            }
+
+            if (data.source === 'OMNI_DIVINATION_APP' && data.event === 'DIVINATION_COMPLETE') {
+                console.log('收到互動結果:', data.payload);
+            }
+        });
+
+        // 依據 MENU_LIST 渲染導覽列下拉式選單
         function renderNavbarMenus(menuData) {
             const navbar = document.getElementById('navbar');
-            const oldSelects = navbar.querySelectorAll('select.nav-select');
-            oldSelects.forEach(sel => sel.remove());
+            navbar.querySelectorAll('select.nav-select').forEach(sel => sel.remove());
 
             menuData.forEach(group => {
                 if (!group.title) return;
 
                 const select = document.createElement('select');
                 select.className = 'nav-select';
-                select.onchange = function() {
+                select.onchange = function () {
                     if (this.value) {
                         loadPage(this.value);
                     }
                     this.selectedIndex = 0;
                 };
 
-                // 第一列為該單數欄的標題（第1列）
                 const titleOption = document.createElement('option');
                 titleOption.value = '';
                 titleOption.textContent = group.title;
                 select.appendChild(titleOption);
 
-                // 第2列起為該單數欄的選項名稱與雙數欄的對應網址
                 group.items.forEach(item => {
                     const opt = document.createElement('option');
                     opt.value = item.url || '';
@@ -156,11 +215,11 @@
                     select.appendChild(opt);
                 });
 
-                navbar.appendChild(select);
+                navbar.insertBefore(select, openNewTabBtn);
             });
         }
 
-        // 解析 Google Visualization JSONP 回傳的試算表資料
+        // 解析 Google Visualization JSONP 回傳資料
         function parseGvizSheetData(response) {
             if (!response || !response.table) return [];
 
@@ -169,12 +228,9 @@
             const colCount = cols.length;
             const parsedMenus = [];
 
-            // 檢查第 1 列標題是否在 cols.label 中，或是在 rows[0] 中
             const hasColLabels = cols.some(c => c && c.label && c.label.trim() !== '');
             const startRowIndex = hasColLabels ? 0 : 1;
 
-            // 單數欄（1-based: 1, 3, 5, 7... -> 0-based: 0, 2, 4, 6...）為選項名稱
-            // 雙數欄（1-based: 2, 4, 6, 8... -> 0-based: 1, 3, 5, 7...）為對應網址
             for (let colIdx = 0; colIdx < colCount; colIdx += 2) {
                 let title = '';
                 if (hasColLabels) {
@@ -209,10 +265,10 @@
             return parsedMenus;
         }
 
-        // 透過 JSONP 讀取 Google 試算表（支援本機 file:// 與 GitHub Pages，無 CORS 問題）
+        // 透過 JSONP 讀取 Google 試算表清單
         function fetchSheetList() {
             const callbackName = 'gvizCallback_' + Date.now();
-            window[callbackName] = function(response) {
+            window[callbackName] = function (response) {
                 try {
                     const menus = parseGvizSheetData(response);
                     if (menus.length > 0) {
@@ -231,7 +287,7 @@
             const script = document.createElement('script');
             script.id = callbackName;
             script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&tqx=responseHandler:${callbackName}`;
-            script.onerror = function() {
+            script.onerror = function () {
                 console.error('無法連線讀取 Google 試算表，改用預設 MENU_LIST');
                 delete window[callbackName];
                 script.remove();
@@ -239,10 +295,9 @@
             document.body.appendChild(script);
         }
 
-        // 先依預設 MENU_LIST 建立選單，再非同步從 Google 試算表讀取最新選項
+        loadPage(HOME_URL);
         renderNavbarMenus(MENU_LIST);
         fetchSheetList();
     </script>
-
 </body>
 </html>
